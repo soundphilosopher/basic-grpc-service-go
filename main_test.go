@@ -103,7 +103,7 @@ func TestSetupListenersWithSignalCancel(t *testing.T) {
 
 	// Start the HTTP/2 server in the background
 	go func() {
-		_ = httpServer.ServeTLS(ln, "./certs/local.cert", "./certs/local.key")
+		_ = httpServer.ServeTLS(ln, "./certs/local.crt", "./certs/local.key")
 	}()
 
 	// Act: Start listeners using setupListeners
