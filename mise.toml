@@ -1,0 +1,69 @@
+[tools]
+go = "1.26.9"       # matches the toolchain directive in go.mod
+buf = "1.76.0"
+mkcert = "1.4.4"
+grpcurl = "1.9.4"
+
+[env]
+SERVER_ADDR = "127.0.0.1:8443"
+
+[tasks.setup]
+description = "Set up the project: tools, certificates, generated code, Go modules"
+depends = ["certs", "generate"]
+run = ["go mod download", "go mod verify"]
+
+[tasks.certs]
+description = "Create local CA (if needed) and generate TLS certificates"
+run = """
+[ -f certs/local.crt ] && [ -f certs/local.key ] && exit 0
+mkcert -install
+mkdir -p certs
+mkcert -key-file certs/local.key -cert-file certs/local.crt localhost 127.0.0.1 0.0.0.0 ::1
+"""
+
+[tasks.generate]
+description = "Generate Go code from protobuf definitions"
+run = "buf generate --clean"
+sources = ["proto/**/*.proto", "buf.yaml", "buf.gen.yaml"]
+outputs = ["sdk/**/*.go"]
+
+[tasks.lint]
+description = "Lint protos and Go code"
+run = ["buf lint", "go vet ./..."]
+
+[tasks.fmt]
+description = "Format protos and Go code"
+run = ["buf format -w", "go fmt ./..."]
+
+[tasks.test]
+description = "Run Go tests"
+run = "go test ./..."
+
+[tasks.build]
+description = "Build the server binary"
+run = "go build -o grpc-server ."
+
+[tasks.run]
+description = "Run the server"
+depends = ["certs"]
+run = "go run . -server-addr \"$SERVER_ADDR\""
+
+[tasks.vulncheck]
+description = "Check for known vulnerabilities"
+run = "go run golang.org/x/vuln/cmd/govulncheck@latest ./..."
+
+[tasks.deps]
+description = "Update and verify Go dependencies"
+run = ["go get -u ./...", "go mod tidy", "go mod verify"]
+
+[tasks.list]
+description = "List services via gRPC reflection"
+run = "grpcurl \"$SERVER_ADDR\" list"
+
+[tasks.health]
+description = "Query the gRPC health endpoint"
+run = "grpcurl \"$SERVER_ADDR\" grpc.health.v1.Health/Check"
+
+[tasks.hello]
+description = "Call BasicService/Hello"
+run = "grpcurl -d '{\"message\":\"World\"}' \"$SERVER_ADDR\" basic.v1.BasicService/Hello"

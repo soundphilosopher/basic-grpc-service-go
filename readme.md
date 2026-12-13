@@ -33,22 +33,65 @@ A modern, high-performance gRPC service built with Go, featuring ConnectRPC, dua
 
 ## 📋 Prerequisites
 
-Before running this service, make sure you have:
+The recommended way is [mise](https://mise.jdx.dev/), which installs the pinned toolchain from `mise.toml` (Go, buf, mkcert, grpcurl) and provides tasks for all common workflows.
+
+Without mise, make sure you have:
 
 - Go 1.26 or later (`go.mod` pins a patched toolchain, which the `go` command downloads automatically with the default `GOTOOLCHAIN=auto`)
 - [buf CLI](https://buf.build/docs/installation)
 - [mkcert](https://github.com/FiloSottile/mkcert) for local TLS certificates
+- [grpcurl](https://github.com/fullstorydev/grpcurl) (optional) for testing
 
 ## 🚀 Quick Start
 
-### 1. Clone and Setup
+### With mise
+
+```bash
+git clone https://github.com/soundphilosopher/basic-grpc-service-go
+cd basic-grpc-service-go
+mise trust          # allow mise to load the project's mise.toml
+mise run setup      # install tools, create certs, generate code, download modules
+mise run run        # start the server on 127.0.0.1:8443
+```
+
+In a second terminal:
+
+```bash
+mise run hello      # call BasicService/Hello via grpcurl
+```
+
+> `mise run setup` calls `mkcert -install` on first run, which adds a local CA to your system trust store and may ask for your password.
+
+#### Available Tasks
+
+| Task | Description |
+|------|-------------|
+| `setup` | Full project setup: tools, certificates, generated code, Go modules |
+| `certs` | Create the local CA and TLS certificates (skipped if they already exist) |
+| `generate` | Generate Go code from protobuf definitions (`buf generate --clean`) |
+| `run` | Run the server (address from `SERVER_ADDR`, default `127.0.0.1:8443`) |
+| `build` | Build the `grpc-server` binary |
+| `test` | Run Go tests |
+| `lint` | `buf lint` and `go vet` |
+| `fmt` | `buf format -w` and `go fmt` |
+| `deps` | Update and verify Go dependencies |
+| `vulncheck` | Check for known vulnerabilities with govulncheck |
+| `list` | List services via gRPC reflection |
+| `health` | Query the gRPC health endpoint |
+| `hello` | Call `BasicService/Hello` |
+
+Run `mise tasks` to see this list in your terminal. To use a different address, override the variable: `SERVER_ADDR=127.0.0.1:9000 mise run run`.
+
+### Manual Setup
+
+#### 1. Clone
 
 ```bash
 git clone https://github.com/soundphilosopher/basic-grpc-service-go
 cd basic-grpc-service-go
 ```
 
-### 2. Generate TLS Certificates
+#### 2. Generate TLS Certificates
 
 ```bash
 # Install mkcert (if not already installed)
@@ -63,19 +106,19 @@ mkdir -p certs
 mkcert -key-file certs/local.key -cert-file certs/local.crt localhost 127.0.0.1 0.0.0.0 ::1
 ```
 
-### 3. Generate Protocol Buffer Code
+#### 3. Generate Protocol Buffer Code
 
 ```bash
 buf generate
 ```
 
-### 4. Install Dependencies
+#### 4. Install Dependencies
 
 ```bash
 go mod tidy
 ```
 
-### 5. Run the Service
+#### 5. Run the Service
 
 ```bash
 # Run with default address (127.0.0.1:8443)
@@ -87,12 +130,15 @@ go run main.go -server-addr "0.0.0.0:9090"
 
 The service will start with both HTTP/2 and HTTP/3 support.
 
-### 6. Test the Service
+#### 6. Test the Service
 
 ```bash
 curl --http2 -X POST https://localhost:8443/basic.v1.BasicService/Hello \
   -H "Content-Type: application/json" \
   -d '{"message":"World"}'
+
+# or with grpcurl (uses server reflection)
+grpcurl -d '{"message":"World"}' localhost:8443 basic.v1.BasicService/Hello
 ```
 
 ## ⚙️ Configuration
@@ -123,10 +169,13 @@ curl --http2 -X POST https://localhost:8443/basic.v1.BasicService/Hello \
 ├── buf.gen.yaml       # Buf code generation config
 ├── buf.yaml           # Buf project config
 ├── go.mod             # Go dependencies
-└── main.go            # Application entry point
+├── main.go            # Application entry point
+└── mise.toml          # Toolchain versions and tasks
 ```
 
 ## 🔧 Development
+
+Each command below has a mise task equivalent (`mise run build`, `generate`, `deps`, `vulncheck`, `fmt`, `lint`); see [Available Tasks](#available-tasks).
 
 ### Build
 
