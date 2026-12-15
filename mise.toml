@@ -1,5 +1,5 @@
 [tools]
-go = "1.26.9"       # matches the toolchain directive in go.mod
+go = "1.27.5"       # matches the toolchain directive in go.mod
 buf = "1.76.0"
 mkcert = "1.4.4"
 grpcurl = "1.9.4"
